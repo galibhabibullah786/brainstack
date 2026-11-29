@@ -1,0 +1,18 @@
+# Obsidian — device-specific / noisy
+.obsidian/workspace*.json
+.obsidian/graph*.json
+.obsidian/cache/
+
+# Obsidian — plugin code (reinstall manually via Community Plugins browser)
+.obsidian/plugins/
+
+# Quartz / Node
+node_modules/
+public/
+.quartz-cache/
+*.tsbuildinfo
+npm-debug.log*
+
+# OS
+.DS_Store
+.trash/

@@ -1,0 +1,234 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  quartz-build:
+    name: Quartz Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Quartz dependencies
+        run: npm ci
+
+      - name: Build Quartz site
+        run: npx quartz build
+
+  check-links:
+    name: Check Internal Links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check wikilinks and internal links
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+
+          content_dir = "content"
+          attachments_dir = "_attachments"
+
+          md_slugs = set()
+          md_paths = set()
+          for root, _, files in os.walk(content_dir):
+              for f in files:
+                  if f.endswith(".md"):
+                      rel = os.path.relpath(os.path.join(root, f), content_dir).replace("\\", "/")
+                      md_paths.add(rel[:-3])
+                      md_slugs.add(f[:-3])
+
+          attachments = set()
+          if os.path.isdir(attachments_dir):
+              for f in os.listdir(attachments_dir):
+                  if f != ".gitkeep":
+                      attachments.add(f)
+
+          wikilink_re = re.compile(r'(!?)\[\[([^\]]+)\]\]')
+          broken = []
+
+          for root, _, files in os.walk(content_dir):
+              for f in files:
+                  if not f.endswith(".md"):
+                      continue
+                  path = os.path.join(root, f)
+                  with open(path, "r", encoding="utf-8") as fh:
+                      text = fh.read()
+                  for is_embed, raw in wikilink_re.findall(text):
+                      target = raw.split("|", 1)[0].split("#", 1)[0].strip()
+                      if not target:
+                          continue
+                      if is_embed or "." in os.path.basename(target):
+                          if os.path.basename(target) not in attachments and target not in md_paths and target not in md_slugs:
+                              broken.append(f"{path}: broken embed/link [[{raw}]]")
+                      else:
+                          norm = target.lstrip("/")
+                          if norm.endswith(".md"):
+                              norm = norm[:-3]
+                          if norm not in md_paths and os.path.basename(norm) not in md_slugs:
+                              broken.append(f"{path}: broken wikilink [[{raw}]]")
+
+          if broken:
+              for b in broken:
+                  print(f"::error::{b}")
+              sys.exit(1)
+          print("All internal links and wikilinks resolved.")
+          EOF
+
+  validate-frontmatter:
+    name: Validate Frontmatter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate note frontmatter schema
+        run: |
+          python3 - <<'EOF'
+          import os, sys, yaml
+
+          required_keys = ["title", "tags", "status", "type"]
+          valid_status = {"ai-draft", "rewritten", "linked"}
+          valid_type = {"fact-concept", "process-troubleshooting", "literature-note", "moc"}
+          errors = []
+
+          for root, _, files in os.walk("content"):
+              for f in files:
+                  if not f.endswith(".md"):
+                      continue
+                  path = os.path.join(root, f)
+                  with open(path, "r", encoding="utf-8") as fh:
+                      text = fh.read()
+                  if not text.startswith("---\n"):
+                      errors.append(f"{path}: missing YAML frontmatter")
+                      continue
+                  parts = text.split("---\n", 2)
+                  if len(parts) < 3:
+                      errors.append(f"{path}: malformed YAML frontmatter")
+                      continue
+                  try:
+                      fm = yaml.safe_load(parts[1]) or {}
+                  except yaml.YAMLError as e:
+                      errors.append(f"{path}: invalid YAML ({e})")
+                      continue
+                  for k in required_keys:
+                      if k not in fm or fm[k] is None:
+                          errors.append(f"{path}: missing required field '{k}'")
+                  if "tags" in fm and not isinstance(fm["tags"], list):
+                      errors.append(f"{path}: 'tags' must be a list")
+                  if "status" in fm and fm["status"] not in valid_status:
+                      errors.append(f"{path}: invalid status '{fm['status']}'")
+                  if "type" in fm and fm["type"] not in valid_type:
+                      errors.append(f"{path}: invalid type '{fm['type']}'")
+                  if "publish" in fm and not isinstance(fm["publish"], bool):
+                      errors.append(f"{path}: 'publish' must be a boolean if present")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+          print("All frontmatter blocks are valid.")
+          EOF
+
+  lint-filenames:
+    name: Lint Filenames
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check naming conventions
+        run: |
+          python3 - <<'EOF'
+          import os, re, sys
+
+          kebab_file_re = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+)?$')
+          kebab_dir_re = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
+          attachment_re = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*--[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+$')
+
+          allowed_underscore_dirs = {"_templates", "_attachments", "_inbox"}
+          allowed_underscore_files = {"_index.md", "_tag-registry.yml"}
+          skip_dirs = {".git", ".github", ".agents", ".obsidian", "node_modules", "public", ".quartz-cache", "quartz"}
+
+          errors = []
+
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in dirs if d not in skip_dirs]
+              for d in dirs:
+                  if d.startswith("_"):
+                      if d not in allowed_underscore_dirs:
+                          errors.append(f"{os.path.join(root, d)}: disallowed underscore directory")
+                  elif not kebab_dir_re.match(d):
+                      errors.append(f"{os.path.join(root, d)}: directory must be kebab-case")
+
+              rel_root = os.path.relpath(root, ".").replace("\\", "/")
+              for f in files:
+                  if f in {".gitkeep", ".gitignore", "AGENTS.md", "README.md", "quartz.config.ts", "quartz.layout.ts", "tsconfig.json", "globals.d.ts", "index.d.ts", "package.json", "package-lock.json"}:
+                      continue
+                  full = os.path.join(root, f)
+                  if rel_root == "_attachments":
+                      if not attachment_re.match(f):
+                          errors.append(f"{full}: attachment must match <note-slug>--<description>.<ext>")
+                      continue
+                  if f.startswith("_"):
+                      if f not in allowed_underscore_files:
+                          errors.append(f"{full}: disallowed underscore file")
+                  elif not kebab_file_re.match(f):
+                      errors.append(f"{full}: filename must be kebab-case")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+          print("All filenames and folders conform to naming-conventions.md.")
+          EOF
+
+  warn-unregistered-tags:
+    name: Warn Unregistered Tags
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tags against _tag-registry.yml (non-blocking)
+        run: |
+          python3 - <<'EOF'
+          import os, yaml
+
+          def collect_tags(node):
+              tags = set()
+              if isinstance(node, dict):
+                  for k, v in node.items():
+                      tags.add(str(k))
+                      tags.update(collect_tags(v))
+              elif isinstance(node, list):
+                  for item in node:
+                      tags.update(collect_tags(item))
+              return tags
+
+          with open("_tag-registry.yml", "r", encoding="utf-8") as fh:
+              registry = yaml.safe_load(fh) or {}
+          registered = collect_tags(registry)
+
+          for root, _, files in os.walk("content"):
+              for f in files:
+                  if not f.endswith(".md"):
+                      continue
+                  path = os.path.join(root, f)
+                  with open(path, "r", encoding="utf-8") as fh:
+                      text = fh.read()
+                  if not text.startswith("---\n"):
+                      continue
+                  parts = text.split("---\n", 2)
+                  if len(parts) < 3:
+                      continue
+                  fm = yaml.safe_load(parts[1]) or {}
+                  for tag in fm.get("tags") or []:
+                      if str(tag) not in registered:
+                          print(f"::warning file={path}::Tag '{tag}' is not registered in _tag-registry.yml")
+          EOF
