@@ -9,6 +9,7 @@ This repository is a personal Obsidian technical knowledge vault published via Q
 - [folder-structure.md](.agents/rules/folder-structure.md) — Shallow `content/<domain>/` layout, 25-item MOC limit, global `_templates/` and `_attachments/`, and `_inbox/`.
 - [visual-placement.md](.agents/rules/visual-placement.md) — Native `![[...]]` image embed placement directly below the illustrated claim, without bottom galleries.
 - [inbox-staleness-check.md](.agents/rules/inbox-staleness-check.md) — End-of-session scan of `content/_inbox/` for notes 30+ days old, surfaced as a non-mutating warning.
+- [markdown-formatting.md](.agents/rules/markdown-formatting.md) — Blank-line spacing around paragraphs, lists, and Obsidian `[!]` callouts (applies to new and existing files), inline `[[wikilinks]]`, and keeping highlight legends and page references out of notes.
 
 ## Skills
 
@@ -19,3 +20,19 @@ This repository is a personal Obsidian technical knowledge vault published via Q
 - [check-before-create](.agents/skills/check-before-create/SKILL.md) — Invoke before drafting any new atomic note to check for existing or overlapping claims.
 
 Rules are always loaded. Skills are loaded only when a matching task is requested.
+
+## PDF Highlight Color Mapping
+
+When extracting notes from highlighted PDFs (do not include this legend inside generated notes):
+
+- **Red** (very important) → `> [!danger]` or `> [!important]` + core `fact-concept` note
+- **Orange** (important) → `> [!important]` + core `fact-concept` note
+- **Yellow** (descriptive / procedural) → `process-troubleshooting` notes or numbered step-by-step lists
+- **Green** (informative) → `> [!info]` or core explanatory prose
+- **Cyan / Blue / Magenta / Purple** (notes) → `> [!note]` callouts for examples, analogies, and caveats
+
+## Spaced Repetition (Flashcards & Whole-Note Review)
+
+- Keep YAML `tags:` strictly for topic/subject tags; place Obsidian Spaced Repetition tags in the note body:
+  - **Whole-note review:** Add `#review` on its own line (with blank lines around it) in `fact-concept`, `process-troubleshooting`, and `literature-note` files.
+  - **Flashcards:** Add a `## Flashcards` section with `#flashcards` on its own line, followed by high-yield recall cards using `Question::Answer` (single-line), `Question\n?\nAnswer` (multi-line, separated by blank lines), or `==cloze==` syntax.

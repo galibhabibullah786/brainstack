@@ -154,7 +154,7 @@ jobs:
 
           allowed_underscore_dirs = {"_templates", "_attachments", "_inbox"}
           allowed_underscore_files = {"_index.md", "_tag-registry.yml"}
-          skip_dirs = {".git", ".github", ".agents", ".obsidian", "node_modules", "public", ".quartz-cache", "quartz"}
+          skip_dirs = {".git", ".github", ".githooks", ".agents", ".obsidian", "node_modules", "public", ".quartz-cache", "quartz"}
 
           errors = []
 
@@ -169,7 +169,7 @@ jobs:
 
               rel_root = os.path.relpath(root, ".").replace("\\", "/")
               for f in files:
-                  if f in {".gitkeep", ".gitignore", "AGENTS.md", "README.md", "quartz.config.ts", "quartz.layout.ts", "tsconfig.json", "globals.d.ts", "index.d.ts", "package.json", "package-lock.json"}:
+                  if f in {".gitkeep", ".gitignore", "AGENTS.md", "README.md", "TROUBLESHOOTING.md", "quartz.config.ts", "quartz.layout.ts", "tsconfig.json", "globals.d.ts", "index.d.ts", "package.json", "package-lock.json"}:
                       continue
                   full = os.path.join(root, f)
                   if rel_root == "_attachments":

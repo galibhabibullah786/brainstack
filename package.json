@@ -15,7 +15,8 @@
     "preview": "node ./quartz/bootstrap-cli.mjs build --serve",
     "quartz": "node ./quartz/bootstrap-cli.mjs",
     "check": "tsc --noEmit",
-    "format": "npx prettier . --write"
+    "format": "npx prettier . --write",
+    "clean:sr": "node ./scripts/clean-sr-comments.mjs"
   },
   "engines": {
     "npm": ">=10.9.2",

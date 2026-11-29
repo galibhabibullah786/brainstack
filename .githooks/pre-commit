@@ -1,0 +1,2 @@
+#!/bin/sh
+node ./scripts/clean-sr-comments.mjs --staged
